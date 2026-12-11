@@ -261,6 +261,54 @@ jobs:
         if: contains(github.ref_name, 'rc')
         run: |
           echo "Generating rc pre-release"
+
+          echo "Listing all tags"
+          git tag --sort=-v:refname
+
+          echo "Listing branches"
+          git branch
+
+          echo "Listing current commit details"
+          git show
+
+          echo "Calculating previous pre-release tag for use with API request"
+          current_tag=$(git describe --tags --abbrev=0)
+          echo "current_tag is ${current_tag}"
+
+          echo "Retrieving the commit just before the current tag"
+          previous_commit=$(git rev-list -n 1 "$current_tag"^)
+          echo "previous_commit is ${previous_commit}"
+
+          echo "Retrieving the previous tag using commit just before the current tag"
+          previous_tag=$(git describe --tags --abbrev=0 "$previous_commit")
+          echo "previous_tag is ${previous_tag}"
+
+          echo "Checking whether custom release notes were pre-generated and included in tag ${{ github.ref_name }}"
+          if [[ -f "release-notes/${{ github.ref_name }}.md" ]]; then
+            echo "FOUND: custom release notes were pre-generated for release ${{ github.ref_name }}"
+            release_notes_markdown_file="release-notes/${{ github.ref_name }}.md"
+          else
+            echo "NOT FOUND: custom release notes were not pre-generated for release ${{ github.ref_name }}"
+            echo "Generating fresh release notes for release ${{ github.ref_name }}"
+            echo "Setting path for generated release notes"
+            release_notes_markdown_file="${{ runner.temp }}/tmp-release-notes.md"
+            echo "release_notes_markdown_file is ${release_notes_markdown_file}"
+
+            echo "Generating release notes from API using explicit previous tag"
+            gh api \
+                -X POST 'repos/{owner}/{repo}/releases/generate-notes' \
+                -f tag_name="${{ github.ref_name }}" \
+                -f previous_tag_name="${previous_tag}" \
+                -f commitish="${{ inputs.primary-branch }}"  \
+                --jq '.body' > "${release_notes_markdown_file}"
+
+            echo "First 10 lines of generated release notes before formatting tweaks"
+            head "${release_notes_markdown_file}"
+
+            echo "Add newline before and after header level 3 (admittedly nitpicky)"
+            sed -i -e 's/###/\n###/g' -e 's/\(###.*\)/\1\n/g' "${release_notes_markdown_file}"
+          fi
+
           if [[ ${{ inputs.create-discussion }} == "true" ]]; then
             echo "Calling workflow did not disable discussions; creating new release discussion ..."
             gh release create ${{ github.ref_name }} \
@@ -269,7 +317,7 @@ jobs:
               --target "${{ inputs.primary-branch }}" \
               --discussion-category 'Dev/Release Candidate' \
               --title "${{ github.ref_name }}" \
-              --generate-notes \
+              --notes-file "${release_notes_markdown_file}" \
               $(if [ -d "release_assets" ]; then find release_assets/ -type f -size +0; fi)
           else
             echo "Calling workflow disabled discussions; skipping creation of new release discussion ..."
@@ -278,7 +326,7 @@ jobs:
               --prerelease \
               --target "${{ inputs.primary-branch }}" \
               --title "${{ github.ref_name }}" \
-              --generate-notes \
+              --notes-file "${release_notes_markdown_file}" \
               $(if [ -d "release_assets" ]; then find release_assets/ -type f -size +0; fi)
           fi
 
@@ -290,6 +338,54 @@ jobs:
         if: ${{ !(contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc')) }}
         run: |
           echo "Generating stable release"
+
+          echo "Listing all tags"
+          git tag --sort=-v:refname
+
+          echo "Listing branches"
+          git branch
+
+          echo "Listing current commit details"
+          git show
+
+          echo "Calculating previous pre-release tag for use with API request"
+          current_tag=$(git describe --tags --abbrev=0)
+          echo "current_tag is ${current_tag}"
+
+          echo "Retrieving the commit just before the current tag"
+          previous_commit=$(git rev-list -n 1 "$current_tag"^)
+          echo "previous_commit is ${previous_commit}"
+
+          echo "Retrieving the previous tag using commit just before the current tag"
+          previous_tag=$(git describe --tags --abbrev=0 "$previous_commit")
+          echo "previous_tag is ${previous_tag}"
+
+          echo "Checking whether custom release notes were pre-generated and included in tag ${{ github.ref_name }}"
+          if [[ -f "release-notes/${{ github.ref_name }}.md" ]]; then
+            echo "FOUND: custom release notes were pre-generated for release ${{ github.ref_name }}"
+            release_notes_markdown_file="release-notes/${{ github.ref_name }}.md"
+          else
+            echo "NOT FOUND: custom release notes were not pre-generated for release ${{ github.ref_name }}"
+            echo "Generating fresh release notes for release ${{ github.ref_name }}"
+            echo "Setting path for generated release notes"
+            release_notes_markdown_file="${{ runner.temp }}/tmp-release-notes.md"
+            echo "release_notes_markdown_file is ${release_notes_markdown_file}"
+
+            echo "Generating release notes from API using explicit previous tag"
+            gh api \
+                -X POST 'repos/{owner}/{repo}/releases/generate-notes' \
+                -f tag_name="${{ github.ref_name }}" \
+                -f previous_tag_name="${previous_tag}" \
+                -f commitish="${{ inputs.primary-branch }}"  \
+                --jq '.body' > "${release_notes_markdown_file}"
+
+            echo "First 10 lines of generated release notes before formatting tweaks"
+            head "${release_notes_markdown_file}"
+
+            echo "Add newline before and after header level 3 (admittedly nitpicky)"
+            sed -i -e 's/###/\n###/g' -e 's/\(###.*\)/\1\n/g' "${release_notes_markdown_file}"
+          fi
+
           if [[ ${{ inputs.create-discussion }} == "true" ]]; then
             echo "Calling workflow did not disable discussions; creating new release discussion ..."
             gh release create ${{ github.ref_name }} \
@@ -298,7 +394,7 @@ jobs:
               --target "${{ inputs.primary-branch }}" \
               --discussion-category 'Stable Release' \
               --title "${{ github.ref_name }}" \
-              --generate-notes \
+              --notes-file "${release_notes_markdown_file}" \
               $(if [ -d "release_assets" ]; then find release_assets/ -type f -size +0; fi)
           else
             echo "Calling workflow disabled discussions; skipping creation of new release discussion ..."
@@ -307,6 +403,6 @@ jobs:
               --latest \
               --target "${{ inputs.primary-branch }}" \
               --title "${{ github.ref_name }}" \
-              --generate-notes \
+              --notes-file "${release_notes_markdown_file}" \
               $(if [ -d "release_assets" ]; then find release_assets/ -type f -size +0; fi)
           fi
