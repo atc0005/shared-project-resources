@@ -168,7 +168,12 @@ jobs:
       # to successfully generate a release version based on git history.
       - name: Fetch additional references for primary branch
         run: |
-          git fetch origin ${{ inputs.primary-branch }} --depth ${{ inputs.fetch-depth }}
+          # Explicitly fetch tags for later "previous tag" calculation.
+          #
+          # Use `--force` flag to work around Git 2.50+ behavior of not
+          # downloading tags unreachable from fetched commits by explicitly
+          # asking for them.
+          git fetch origin ${{ inputs.primary-branch }} --depth ${{ inputs.fetch-depth }}  --tags --force
 
       - name: Use Podman to generate release build assets
         if: ${{ inputs.generate-assets }}
