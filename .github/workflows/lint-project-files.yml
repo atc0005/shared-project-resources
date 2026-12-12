@@ -142,10 +142,12 @@ jobs:
         #
         # Note: Explicitly ignoring top-level vendor folder; we do not want
         # potential linting issues in bundled documentation to fail linting CI
-        # runs for *our* documentation
+        # runs for *our* documentation. Explicitly ignoring auto-generated
+        # release notes that may be present within a top-level release-notes
+        # folder.
         run: |
           echo "markdownlint version: $(markdownlint --version)"
-          markdownlint '**/*.md' --ignore node_modules --ignore vendor
+          markdownlint '**/*.md' --ignore node_modules --ignore vendor --ignore release-notes
 
   lint_dockerfiles:
     needs: assert_pr_branch_is_ahead_of_primary_branch
